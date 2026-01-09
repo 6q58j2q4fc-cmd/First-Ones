@@ -14,10 +14,45 @@ type IconSymbolName = keyof typeof MAPPING;
  * - see SF Symbols in the [SF Symbols](https://developer.apple.com/sf-symbols/) app.
  */
 const MAPPING = {
+  // Tab icons
   "house.fill": "home",
+  "heart.fill": "favorite",
+  "message.fill": "chat",
+  "sparkles": "auto-awesome",
+  "wallet.pass.fill": "account-balance-wallet",
+  "person.fill": "person",
+  // Navigation icons
   "paperplane.fill": "send",
   "chevron.left.forwardslash.chevron.right": "code",
   "chevron.right": "chevron-right",
+  "chevron.left": "chevron-left",
+  // Action icons
+  "xmark": "close",
+  "star.fill": "star",
+  "checkmark": "check",
+  "plus": "add",
+  "minus": "remove",
+  "ellipsis": "more-horiz",
+  "gear": "settings",
+  // Dating specific icons
+  "flame.fill": "local-fire-department",
+  "location.fill": "location-on",
+  "calendar": "event",
+  "clock.fill": "schedule",
+  "creditcard.fill": "credit-card",
+  "gift.fill": "card-giftcard",
+  "fork.knife": "restaurant",
+  "wineglass.fill": "local-bar",
+  "cup.and.saucer.fill": "local-cafe",
+  "figure.walk": "directions-walk",
+  "photo.fill": "photo",
+  "camera.fill": "photo-camera",
+  "qrcode": "qr-code",
+  "info.circle.fill": "info",
+  "bell.fill": "notifications",
+  "shield.fill": "shield",
+  "hand.thumbsup.fill": "thumb-up",
+  "hand.thumbsdown.fill": "thumb-down",
 } as IconMapping;
 
 /**
