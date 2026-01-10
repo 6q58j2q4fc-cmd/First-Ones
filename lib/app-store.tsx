@@ -34,6 +34,10 @@ type AppAction =
   | { type: 'UPDATE_PROFILE'; payload: Partial<UserProfile> }
   | { type: 'LOAD_STATE'; payload: Partial<AppState> };
 
+// Track last swiped profile for undo
+let lastSwipedProfile: UserProfile | null = null;
+let lastSwipeAction: 'like' | 'pass' | 'superlike' | null = null;
+
 // Initial state
 const initialState: AppState = {
   currentUser: null,
@@ -220,6 +224,8 @@ interface AppContextType {
   addFunds: (amount: number) => void;
   createDateProposal: (proposal: Omit<DateProposal, 'id' | 'createdAt'>) => void;
   completeOnboarding: (profile: UserProfile) => void;
+  swipeProfile: (action: 'like' | 'pass' | 'superlike') => void;
+  undoSwipe: () => void;
 }
 
 const AppContext = createContext<AppContextType | null>(null);
@@ -323,6 +329,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'SET_ONBOARDED', payload: true });
   };
 
+  const swipeProfile = (action: 'like' | 'pass' | 'superlike') => {
+    const currentProfile = state.discoverProfiles[0];
+    if (!currentProfile) return;
+    
+    lastSwipedProfile = currentProfile;
+    lastSwipeAction = action;
+    
+    if (action === 'like') {
+      dispatch({ type: 'LIKE_PROFILE', payload: currentProfile.id });
+    } else if (action === 'pass') {
+      dispatch({ type: 'PASS_PROFILE', payload: currentProfile.id });
+    } else {
+      dispatch({ type: 'SUPER_LIKE_PROFILE', payload: currentProfile.id });
+    }
+  };
+
+  const undoSwipe = () => {
+    if (!lastSwipedProfile || !lastSwipeAction) return;
+    
+    // Add the profile back to the beginning of discover profiles
+    dispatch({ type: 'LOAD_STATE', payload: {
+      discoverProfiles: [lastSwipedProfile, ...state.discoverProfiles],
+      likedProfiles: state.likedProfiles.filter(id => id !== lastSwipedProfile?.id),
+      passedProfiles: state.passedProfiles.filter(id => id !== lastSwipedProfile?.id),
+    }});
+    
+    lastSwipedProfile = null;
+    lastSwipeAction = null;
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -335,6 +371,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         addFunds,
         createDateProposal,
         completeOnboarding,
+        swipeProfile,
+        undoSwipe,
       }}
     >
       {children}

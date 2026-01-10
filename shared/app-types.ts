@@ -18,6 +18,7 @@ export interface UserProfile {
     distance: number;
     genderPreference: ('male' | 'female' | 'non-binary')[];
   };
+  verified?: boolean;
   createdAt: Date;
 }
 
@@ -48,6 +49,7 @@ export interface Experience {
   openTableId?: string;
   acceptsGiftCard: boolean;
   description: string;
+  features?: string[];
 }
 
 // Date Proposal Types

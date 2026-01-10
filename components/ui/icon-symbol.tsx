@@ -53,6 +53,22 @@ const MAPPING = {
   "shield.fill": "shield",
   "hand.thumbsup.fill": "thumb-up",
   "hand.thumbsdown.fill": "thumb-down",
+  // Additional icons
+  "pencil": "edit",
+  "trash.fill": "delete",
+  "lightbulb.fill": "lightbulb",
+  "bolt.fill": "bolt",
+  "arrow.up.circle.fill": "arrow-upward",
+  "arrow.counterclockwise": "undo",
+  "slider.horizontal.3": "tune",
+  "eye.fill": "visibility",
+  "eye.slash.fill": "visibility-off",
+  "checkmark.seal.fill": "verified",
+  "exclamationmark.triangle.fill": "warning",
+  "lock.fill": "lock",
+  "megaphone.fill": "campaign",
+  "flag.fill": "flag",
+  "questionmark.circle.fill": "help",
 } as IconMapping;
 
 /**

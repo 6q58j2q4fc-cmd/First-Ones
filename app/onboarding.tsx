@@ -9,11 +9,12 @@ import {
   StyleSheet,
   FlatList,
   Alert,
+  Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Platform } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -23,8 +24,10 @@ import Animated, {
 
 import { ScreenContainer } from '@/components/screen-container';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { PhotoUploadGrid } from '@/components/photo-upload-grid';
 import { useColors } from '@/hooks/use-colors';
 import { useAppStore } from '@/lib/app-store';
+import { PhotoAsset } from '@/hooks/use-photo-picker';
 import { INTEREST_TAGS, BUDGET_OPTIONS, UserProfile } from '@/shared/app-types';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -65,10 +68,12 @@ export default function OnboardingScreen() {
   const [age, setAge] = useState('');
   const [gender, setGender] = useState<'male' | 'female' | 'non-binary' | null>(null);
   const [bio, setBio] = useState('');
+  const [photos, setPhotos] = useState<PhotoAsset[]>([]);
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [willingToTreat, setWillingToTreat] = useState(false);
   const [budgetPreference, setBudgetPreference] = useState<'budget' | 'moderate' | 'upscale'>('moderate');
   const [ageRange, setAgeRange] = useState<[number, number]>([21, 40]);
+  const [city, setCity] = useState('');
 
   const progress = useSharedValue(0);
 
@@ -107,6 +112,10 @@ export default function OnboardingScreen() {
         setStep('photos');
         break;
       case 'photos':
+        if (photos.length === 0) {
+          Alert.alert('Add a Photo', 'Please add at least one photo to continue.');
+          return;
+        }
         setStep('bio');
         break;
       case 'bio':
@@ -151,17 +160,19 @@ export default function OnboardingScreen() {
   };
 
   const handleComplete = () => {
+    const photoUris = photos.length > 0 
+      ? photos.map(p => p.uri)
+      : ['https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400'];
+
     const profile: UserProfile = {
       id: `user-${Date.now()}`,
       name: name.trim(),
       age: parseInt(age),
       gender: gender!,
-      photos: [
-        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400',
-      ],
+      photos: photoUris,
       bio: bio.trim() || `Hi, I'm ${name}! Looking forward to meeting someone special.`,
       interests: selectedInterests,
-      location: { city: 'San Francisco' },
+      location: { city: city || 'San Francisco' },
       willingToTreat,
       budgetPreference,
       preferences: {
@@ -253,6 +264,7 @@ export default function OnboardingScreen() {
                 placeholder="Enter your first name"
                 placeholderTextColor={colors.muted}
                 autoCapitalize="words"
+                returnKeyType="done"
               />
             </View>
 
@@ -266,6 +278,7 @@ export default function OnboardingScreen() {
                 placeholderTextColor={colors.muted}
                 keyboardType="number-pad"
                 maxLength={2}
+                returnKeyType="done"
               />
             </View>
 
@@ -301,6 +314,18 @@ export default function OnboardingScreen() {
                 ))}
               </View>
             </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={[styles.inputLabel, { color: colors.foreground }]}>City</Text>
+              <TextInput
+                style={[styles.textInput, { backgroundColor: colors.surface, color: colors.foreground, borderColor: colors.border }]}
+                value={city}
+                onChangeText={setCity}
+                placeholder="Where are you located?"
+                placeholderTextColor={colors.muted}
+                returnKeyType="done"
+              />
+            </View>
           </ScrollView>
         );
 
@@ -309,30 +334,14 @@ export default function OnboardingScreen() {
           <ScrollView style={styles.stepContent} contentContainerStyle={styles.stepContentInner}>
             <Text style={[styles.stepTitle, { color: colors.foreground }]}>Add photos</Text>
             <Text style={[styles.stepSubtitle, { color: colors.muted }]}>
-              Show your best self! Add at least one photo.
+              Show your best self! Add at least one photo to get started.
             </Text>
 
-            <View style={styles.photoGrid}>
-              <Pressable style={[styles.photoSlot, styles.mainPhotoSlot, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <IconSymbol name="camera.fill" size={32} color={colors.muted} />
-                <Text style={[styles.photoSlotText, { color: colors.muted }]}>Main Photo</Text>
-              </Pressable>
-              {[1, 2, 3, 4, 5].map((i) => (
-                <Pressable
-                  key={i}
-                  style={[styles.photoSlot, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                >
-                  <IconSymbol name="plus" size={24} color={colors.muted} />
-                </Pressable>
-              ))}
-            </View>
-
-            <View style={[styles.photoTip, { backgroundColor: colors.surface }]}>
-              <IconSymbol name="info.circle.fill" size={18} color={colors.primary} />
-              <Text style={[styles.photoTipText, { color: colors.muted }]}>
-                Photos with clear face shots get 3x more matches!
-              </Text>
-            </View>
+            <PhotoUploadGrid
+              photos={photos}
+              onPhotosChange={setPhotos}
+              maxPhotos={6}
+            />
           </ScrollView>
         );
 
@@ -358,6 +367,7 @@ export default function OnboardingScreen() {
                 placeholderTextColor={colors.muted}
                 multiline
                 maxLength={300}
+                textAlignVertical="top"
               />
               <Text style={[styles.charCount, { color: colors.muted }]}>{bio.length}/300</Text>
             </View>
@@ -422,6 +432,7 @@ export default function OnboardingScreen() {
                     }}
                     keyboardType="number-pad"
                     maxLength={2}
+                    returnKeyType="done"
                   />
                 </View>
                 <Text style={[styles.ageDash, { color: colors.muted }]}>to</Text>
@@ -436,14 +447,10 @@ export default function OnboardingScreen() {
                     }}
                     keyboardType="number-pad"
                     maxLength={2}
+                    returnKeyType="done"
                   />
                 </View>
               </View>
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: colors.foreground }]}>Distance</Text>
-              <Text style={[styles.distanceValue, { color: colors.primary }]}>Within 25 miles</Text>
             </View>
           </ScrollView>
         );
@@ -451,100 +458,116 @@ export default function OnboardingScreen() {
       case 'budget':
         return (
           <ScrollView style={styles.stepContent} contentContainerStyle={styles.stepContentInner}>
-            <Text style={[styles.stepTitle, { color: colors.foreground }]}>Almost done!</Text>
+            <Text style={[styles.stepTitle, { color: colors.foreground }]}>Dating style</Text>
             <Text style={[styles.stepSubtitle, { color: colors.muted }]}>
-              Set your date preferences
+              Set your preferences for first dates
             </Text>
 
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: colors.foreground }]}>
-                Willing to treat on first dates?
+                Are you willing to treat on first dates?
               </Text>
-              <Text style={[styles.inputHint, { color: colors.muted }]}>
-                This badge shows others you're open to covering the first date
-              </Text>
-              <View style={styles.treatOptions}>
-                <Pressable
+              <Pressable
+                style={[
+                  styles.treatToggle,
+                  {
+                    backgroundColor: willingToTreat ? colors.success + '15' : colors.surface,
+                    borderColor: willingToTreat ? colors.success : colors.border,
+                  },
+                ]}
+                onPress={() => {
+                  setWillingToTreat(!willingToTreat);
+                  if (Platform.OS !== 'web') {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  }
+                }}
+              >
+                <View style={styles.treatToggleContent}>
+                  <IconSymbol
+                    name="gift.fill"
+                    size={28}
+                    color={willingToTreat ? colors.success : colors.muted}
+                  />
+                  <View style={styles.treatToggleText}>
+                    <Text
+                      style={[
+                        styles.treatToggleTitle,
+                        { color: willingToTreat ? colors.success : colors.foreground },
+                      ]}
+                    >
+                      {willingToTreat ? "Yes, I'm willing to treat!" : 'Not right now'}
+                    </Text>
+                    <Text style={[styles.treatToggleDesc, { color: colors.muted }]}>
+                      {willingToTreat
+                        ? "You'll get a special badge on your profile"
+                        : 'You can change this anytime in settings'}
+                    </Text>
+                  </View>
+                </View>
+                <View
                   style={[
-                    styles.treatOption,
-                    {
-                      backgroundColor: willingToTreat ? colors.success : colors.surface,
-                      borderColor: willingToTreat ? colors.success : colors.border,
-                    },
+                    styles.toggleSwitch,
+                    { backgroundColor: willingToTreat ? colors.success : colors.border },
                   ]}
-                  onPress={() => {
-                    setWillingToTreat(true);
-                    if (Platform.OS !== 'web') {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    }
-                  }}
                 >
-                  <IconSymbol name="gift.fill" size={24} color={willingToTreat ? '#fff' : colors.foreground} />
-                  <Text style={[styles.treatOptionText, { color: willingToTreat ? '#fff' : colors.foreground }]}>
-                    Yes, I'm willing to treat
-                  </Text>
-                </Pressable>
-                <Pressable
-                  style={[
-                    styles.treatOption,
-                    {
-                      backgroundColor: !willingToTreat ? colors.surface : colors.surface,
-                      borderColor: !willingToTreat ? colors.primary : colors.border,
-                    },
-                  ]}
-                  onPress={() => {
-                    setWillingToTreat(false);
-                    if (Platform.OS !== 'web') {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    }
-                  }}
-                >
-                  <Text style={[styles.treatOptionText, { color: colors.foreground }]}>
-                    Prefer to split
-                  </Text>
-                </Pressable>
-              </View>
+                  <View
+                    style={[
+                      styles.toggleKnob,
+                      {
+                        backgroundColor: '#fff',
+                        transform: [{ translateX: willingToTreat ? 20 : 0 }],
+                      },
+                    ]}
+                  />
+                </View>
+              </Pressable>
             </View>
 
             <View style={styles.inputGroup}>
               <Text style={[styles.inputLabel, { color: colors.foreground }]}>Budget preference</Text>
               <View style={styles.budgetOptions}>
-                {(['budget', 'moderate', 'upscale'] as const).map((b) => (
-                  <Pressable
-                    key={b}
-                    style={[
-                      styles.budgetOption,
-                      {
-                        backgroundColor: budgetPreference === b ? colors.primary : colors.surface,
-                        borderColor: budgetPreference === b ? colors.primary : colors.border,
-                      },
-                    ]}
-                    onPress={() => {
-                      setBudgetPreference(b);
-                      if (Platform.OS !== 'web') {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      }
-                    }}
-                  >
-                    <Text
+                {BUDGET_OPTIONS.slice(0, 3).map((option, index) => {
+                  const budgetValue = index === 0 ? 'budget' : index === 1 ? 'moderate' : 'upscale';
+                  return (
+                    <Pressable
+                      key={option.value}
                       style={[
-                        styles.budgetLabel,
-                        { color: budgetPreference === b ? '#fff' : colors.foreground },
+                        styles.budgetOption,
+                        {
+                          backgroundColor: budgetPreference === budgetValue ? colors.primary + '15' : colors.surface,
+                          borderColor: budgetPreference === budgetValue ? colors.primary : colors.border,
+                        },
                       ]}
+                      onPress={() => {
+                        setBudgetPreference(budgetValue as any);
+                        if (Platform.OS !== 'web') {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        }
+                      }}
                     >
-                      {b === 'budget' ? '$' : b === 'moderate' ? '$$' : '$$$'}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.budgetDesc,
-                        { color: budgetPreference === b ? 'rgba(255,255,255,0.8)' : colors.muted },
-                      ]}
-                    >
-                      {b === 'budget' ? 'Casual' : b === 'moderate' ? 'Nice' : 'Upscale'}
-                    </Text>
-                  </Pressable>
-                ))}
+                      <Text
+                        style={[
+                          styles.budgetLabel,
+                          { color: budgetPreference === budgetValue ? colors.primary : colors.foreground },
+                        ]}
+                      >
+                        {option.label}
+                      </Text>
+                      <Text style={[styles.budgetDesc, { color: colors.muted }]}>
+                        {option.description}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
+            </View>
+
+            <View style={[styles.readyCard, { backgroundColor: colors.primary + '10', borderColor: colors.primary }]}>
+              <IconSymbol name="checkmark.seal.fill" size={32} color={colors.primary} />
+              <Text style={[styles.readyTitle, { color: colors.primary }]}>You're all set!</Text>
+              <Text style={[styles.readyDesc, { color: colors.muted }]}>
+                Tap "Get Started" to begin finding your match
+              </Text>
             </View>
           </ScrollView>
         );
@@ -553,55 +576,72 @@ export default function OnboardingScreen() {
 
   return (
     <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
-      {/* Progress Bar */}
-      {step !== 'welcome' && (
-        <View style={[styles.progressContainer, { backgroundColor: colors.border }]}>
-          <Animated.View style={[styles.progressBar, { backgroundColor: colors.primary }, progressStyle]} />
-        </View>
-      )}
-
-      {/* Content */}
-      {renderContent()}
-
-      {/* Footer */}
-      <View style={[styles.footer, { backgroundColor: colors.background }]}>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        {/* Progress bar */}
         {step !== 'welcome' && (
-          <Pressable
-            style={[styles.backBtn, { borderColor: colors.border }]}
-            onPress={handleBack}
-          >
-            <IconSymbol name="chevron.left" size={20} color={colors.foreground} />
-          </Pressable>
+          <View style={styles.progressContainer}>
+            <View style={[styles.progressTrack, { backgroundColor: colors.border }]}>
+              <Animated.View style={[styles.progressFill, { backgroundColor: colors.primary }, progressStyle]} />
+            </View>
+          </View>
         )}
-        <Pressable
-          style={[styles.nextBtn, { backgroundColor: colors.primary }]}
-          onPress={handleNext}
-        >
-          <Text style={styles.nextBtnText}>
-            {step === 'welcome'
-              ? welcomeIndex < WELCOME_SLIDES.length - 1
-                ? 'Next'
-                : 'Get Started'
-              : step === 'budget'
-              ? 'Complete'
-              : 'Continue'}
-          </Text>
-          <IconSymbol name="chevron.right" size={18} color="#fff" />
-        </Pressable>
-      </View>
+
+        {/* Content */}
+        {renderContent()}
+
+        {/* Navigation */}
+        <View style={[styles.navigation, { borderTopColor: colors.border }]}>
+          {step !== 'welcome' && (
+            <Pressable style={[styles.backButton, { borderColor: colors.border }]} onPress={handleBack}>
+              <IconSymbol name="chevron.left" size={20} color={colors.foreground} />
+              <Text style={[styles.backButtonText, { color: colors.foreground }]}>Back</Text>
+            </Pressable>
+          )}
+
+          <Pressable
+            style={[
+              styles.nextButton,
+              { backgroundColor: colors.primary },
+              step === 'welcome' && { flex: 1 },
+            ]}
+            onPress={handleNext}
+          >
+            <Text style={styles.nextButtonText}>
+              {step === 'welcome'
+                ? welcomeIndex < WELCOME_SLIDES.length - 1
+                  ? 'Next'
+                  : 'Get Started'
+                : step === 'budget'
+                ? 'Complete'
+                : 'Continue'}
+            </Text>
+            {step === 'welcome' && welcomeIndex < WELCOME_SLIDES.length - 1 && (
+              <IconSymbol name="chevron.right" size={20} color="#fff" />
+            )}
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
   progressContainer: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  progressTrack: {
     height: 4,
-    marginHorizontal: 16,
-    marginTop: 8,
     borderRadius: 2,
     overflow: 'hidden',
   },
-  progressBar: {
+  progressFill: {
     height: '100%',
     borderRadius: 2,
   },
@@ -613,6 +653,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
+    paddingVertical: 40,
   },
   welcomeIconContainer: {
     width: 120,
@@ -626,16 +667,17 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: '700',
     textAlign: 'center',
+    marginBottom: 8,
   },
   welcomeSubtitle: {
     fontSize: 18,
     fontWeight: '600',
-    marginTop: 8,
+    textAlign: 'center',
+    marginBottom: 16,
   },
   welcomeDescription: {
     fontSize: 16,
     textAlign: 'center',
-    marginTop: 16,
     lineHeight: 24,
   },
   welcomeDots: {
@@ -652,31 +694,29 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   stepContentInner: {
-    padding: 24,
+    padding: 20,
+    paddingBottom: 40,
   },
   stepTitle: {
     fontSize: 28,
     fontWeight: '700',
+    marginBottom: 8,
   },
   stepSubtitle: {
     fontSize: 16,
-    marginTop: 8,
+    lineHeight: 24,
     marginBottom: 24,
   },
   inputGroup: {
     marginBottom: 24,
   },
   inputLabel: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
-    marginBottom: 8,
-  },
-  inputHint: {
-    fontSize: 13,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   textInput: {
-    height: 50,
+    height: 52,
     borderRadius: 12,
     paddingHorizontal: 16,
     fontSize: 16,
@@ -684,62 +724,28 @@ const styles = StyleSheet.create({
   },
   bioInput: {
     height: 120,
-    paddingTop: 12,
+    paddingTop: 14,
     textAlignVertical: 'top',
   },
   charCount: {
     fontSize: 12,
     textAlign: 'right',
-    marginTop: 4,
+    marginTop: 6,
   },
   genderOptions: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
   },
   genderOption: {
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
+    borderWidth: 1.5,
     alignItems: 'center',
-    borderWidth: 1,
   },
   genderText: {
     fontSize: 15,
-    fontWeight: '500',
-  },
-  photoGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  photoSlot: {
-    width: '30%',
-    aspectRatio: 1,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mainPhotoSlot: {
-    width: '63%',
-    aspectRatio: 1,
-  },
-  photoSlotText: {
-    fontSize: 12,
-    marginTop: 8,
-  },
-  photoTip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 14,
-    borderRadius: 12,
-    marginTop: 16,
-  },
-  photoTipText: {
-    flex: 1,
-    fontSize: 13,
+    fontWeight: '600',
   },
   interestGrid: {
     flexDirection: 'row',
@@ -747,10 +753,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   interestTag: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderRadius: 20,
-    borderWidth: 1,
+    borderWidth: 1.5,
   },
   interestText: {
     fontSize: 14,
@@ -763,15 +769,15 @@ const styles = StyleSheet.create({
   },
   ageInputWrapper: {
     alignItems: 'center',
+    gap: 6,
   },
   ageLabel: {
-    fontSize: 12,
-    marginBottom: 4,
+    fontSize: 13,
   },
   ageInput: {
     width: 70,
-    height: 50,
-    borderRadius: 12,
+    height: 48,
+    borderRadius: 10,
     textAlign: 'center',
     fontSize: 18,
     fontWeight: '600',
@@ -780,68 +786,106 @@ const styles = StyleSheet.create({
   ageDash: {
     fontSize: 16,
   },
-  distanceValue: {
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  treatOptions: {
-    gap: 12,
-  },
-  treatOption: {
+  treatToggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'space-between',
     padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 16,
+    borderWidth: 2,
   },
-  treatOptionText: {
-    fontSize: 15,
-    fontWeight: '500',
+  treatToggleContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    flex: 1,
+  },
+  treatToggleText: {
+    flex: 1,
+  },
+  treatToggleTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  treatToggleDesc: {
+    fontSize: 13,
+  },
+  toggleSwitch: {
+    width: 48,
+    height: 28,
+    borderRadius: 14,
+    padding: 4,
+  },
+  toggleKnob: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
   },
   budgetOptions: {
-    flexDirection: 'row',
     gap: 12,
   },
   budgetOption: {
-    flex: 1,
-    alignItems: 'center',
     padding: 16,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  budgetLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  budgetDesc: {
+    fontSize: 13,
+  },
+  readyCard: {
+    alignItems: 'center',
+    padding: 24,
+    borderRadius: 16,
+    borderWidth: 2,
+    marginTop: 8,
+  },
+  readyTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  readyDesc: {
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  navigation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderTopWidth: 1,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderRadius: 12,
     borderWidth: 1,
   },
-  budgetLabel: {
-    fontSize: 20,
-    fontWeight: '700',
+  backButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
   },
-  budgetDesc: {
-    fontSize: 12,
-    marginTop: 4,
-  },
-  footer: {
-    flexDirection: 'row',
-    padding: 16,
-    paddingBottom: 32,
-    gap: 12,
-  },
-  backBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nextBtn: {
+  nextButton: {
     flex: 1,
-    height: 50,
-    borderRadius: 25,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    paddingVertical: 16,
+    borderRadius: 12,
   },
-  nextBtnText: {
+  nextButtonText: {
     fontSize: 16,
     fontWeight: '600',
     color: '#fff',
